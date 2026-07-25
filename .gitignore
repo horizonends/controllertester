@@ -1,0 +1,19 @@
+# Build
+ps2/*.elf
+ps2/src/*.o
+*.o
+*.a
+
+# Reference binaries / dumps (optional local only)
+ref/
+padtest.elf
+
+# Screenshots / local
+ps2/screenshots/
+Untitled
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

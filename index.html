@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PS2 Controller Tester</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body data-model="ds2">
+    <header class="titlebar">
+      <div class="title-left">
+        <div class="title">PS2 Pad Tester</div>
+        <div class="subtitle">PS1 · Dual Analog · DualShock · DualShock 2</div>
+      </div>
+      <div class="title-right">
+        <div class="model-switch" role="group" aria-label="Controller model">
+          <button type="button" class="model-btn" data-model="digital">Original</button>
+          <button type="button" class="model-btn" data-model="dualanalog">Dual Analog</button>
+          <button type="button" class="model-btn" data-model="ds1">DualShock</button>
+          <button type="button" class="model-btn active" data-model="ds2">DualShock 2</button>
+        </div>
+        <div class="hint">
+          Hold △ + left stick Y = strong motor (0–95) · △ + D-pad U/D = weak motor · SELECT+START exit
+        </div>
+      </div>
+    </header>
+
+    <div class="ports-label">
+      <span>1A</span>
+      <span>2A</span>
+    </div>
+
+    <main class="ports" id="ports"></main>
+
+    <div class="motor-panel" id="motor-panel" hidden>
+      <div>Strong motor <b id="strong-lvl">0</b>/95</div>
+      <div>Weak motor <b id="weak-lvl">0</b>/1</div>
+    </div>
+
+    <footer class="footer">
+      <span id="status">Waiting for gamepad…</span>
+      <span class="credit">Full credit to jbit (ps2dev.org) · browser remake</span>
+    </footer>
+
+    <div class="exit-bar" id="exit-bar" hidden>
+      <div class="exit-bar-fill" id="exit-bar-fill"></div>
+      <span class="exit-bar-label">Exiting…</span>
+    </div>
+
+    <div class="exit-screen" id="exit-screen" hidden>
+      <div class="exit-card">
+        <h2>PS2 Pad Tester</h2>
+        <p>Exited. Close this tab, or press any button to restart.</p>
+      </div>
+    </div>
+
+    <template id="port-template">
+      <section class="port" data-port>
+        <div class="port-type" data-type>Not connected</div>
+        <div class="port-meta" data-meta></div>
+        <svg class="pad" viewBox="0 0 320 260" aria-hidden="true">
+          <defs>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="2.2" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- DualShock outline -->
+          <path
+            class="shell"
+            d="M70 95
+               C70 58 100 38 140 38
+               H180
+               C220 38 250 58 250 95
+               C250 108 250 118 250 124
+               C285 136 312 164 318 192
+               C326 228 304 246 274 238
+               C248 230 234 202 222 178
+               C214 160 198 156 180 156
+               H140
+               C122 156 106 160 98 178
+               C86 202 72 230 46 238
+               C16 246 -6 228 2 192
+               C8 164 35 136 70 124
+               C70 118 70 108 70 95
+               Z"
+          />
+
+          <text class="shell-brand" data-brand x="160" y="72" text-anchor="middle">DUALSHOCK 2</text>
+
+          <!-- Shoulders -->
+          <rect class="btn shoulder" data-btn="l1" x="88" y="22" width="40" height="10" rx="2" />
+          <rect class="btn shoulder" data-btn="l2" x="94" y="8" width="28" height="9" rx="2" />
+          <rect class="btn shoulder" data-btn="r1" x="192" y="22" width="40" height="10" rx="2" />
+          <rect class="btn shoulder" data-btn="r2" x="198" y="8" width="28" height="9" rx="2" />
+          <text class="mini" x="108" y="30" text-anchor="middle">L1</text>
+          <text class="mini" x="108" y="15" text-anchor="middle">L2</text>
+          <text class="mini" x="212" y="30" text-anchor="middle">R1</text>
+          <text class="mini" x="212" y="15" text-anchor="middle">R2</text>
+          <text class="pval" data-pval="l2" x="78" y="14">0</text>
+          <text class="pval" data-pval="l1" x="78" y="30">0</text>
+          <text class="pval" data-pval="r2" x="242" y="14">0</text>
+          <text class="pval" data-pval="r1" x="242" y="30">0</text>
+
+          <!-- Select / Start / Analog -->
+          <rect class="btn" data-btn="select" x="126" y="100" width="22" height="8" rx="4" />
+          <rect class="btn" data-btn="start" x="172" y="100" width="22" height="8" rx="4" />
+          <circle class="btn analog-led" data-btn="mode" cx="160" cy="86" r="5" />
+          <text class="mini" x="160" y="98" text-anchor="middle">ANALOG</text>
+
+          <!-- D-pad -->
+          <g transform="translate(100 112)">
+            <rect class="dpad-base" x="-18" y="-18" width="36" height="36" rx="3" />
+            <rect class="btn dpad" data-btn="dup" x="-7" y="-18" width="14" height="15" rx="1" />
+            <rect class="btn dpad" data-btn="ddown" x="-7" y="3" width="14" height="15" rx="1" />
+            <rect class="btn dpad" data-btn="dleft" x="-18" y="-7" width="15" height="14" rx="1" />
+            <rect class="btn dpad" data-btn="dright" x="3" y="-7" width="15" height="14" rx="1" />
+          </g>
+          <text class="pval" data-pval="dup" x="100" y="82">0</text>
+          <text class="pval" data-pval="ddown" x="100" y="148">0</text>
+          <text class="pval" data-pval="dleft" x="68" y="116">0</text>
+          <text class="pval" data-pval="dright" x="132" y="116">0</text>
+
+          <!-- Face -->
+          <g class="face" transform="translate(220 112)">
+            <circle class="btn face" data-btn="triangle" cx="0" cy="-18" r="9" />
+            <circle class="btn face" data-btn="circle" cx="18" cy="0" r="9" />
+            <circle class="btn face" data-btn="cross" cx="0" cy="18" r="9" />
+            <circle class="btn face" data-btn="square" cx="-18" cy="0" r="9" />
+            <text class="glyph tri" x="0" y="-14" text-anchor="middle">△</text>
+            <text class="glyph cir" x="18" y="4" text-anchor="middle">○</text>
+            <text class="glyph cro" x="0" y="22" text-anchor="middle">✕</text>
+            <text class="glyph squ" x="-18" y="4" text-anchor="middle">□</text>
+          </g>
+          <text class="pval" data-pval="triangle" x="220" y="80">0</text>
+          <text class="pval" data-pval="circle" x="252" y="116">0</text>
+          <text class="pval" data-pval="cross" x="220" y="148">0</text>
+          <text class="pval" data-pval="square" x="188" y="116">0</text>
+
+          <!-- Sticks -->
+          <g class="stick-group" transform="translate(132 178)">
+            <rect class="stick-box" x="-28" y="-28" width="56" height="56" rx="2" />
+            <circle class="stick-well" r="20" />
+            <g data-stick-knob="left">
+              <circle class="btn stick" data-btn="l3" r="11" />
+              <g class="crosshair" aria-hidden="true">
+                <line x1="-4" y1="0" x2="4" y2="0" />
+                <line x1="0" y1="-4" x2="0" y2="4" />
+              </g>
+            </g>
+          </g>
+          <g class="stick-group" transform="translate(188 178)">
+            <rect class="stick-box" x="-28" y="-28" width="56" height="56" rx="2" />
+            <circle class="stick-well" r="20" />
+            <g data-stick-knob="right">
+              <circle class="btn stick" data-btn="r3" r="11" />
+              <g class="crosshair" aria-hidden="true">
+                <line x1="-4" y1="0" x2="4" y2="0" />
+                <line x1="0" y1="-4" x2="0" y2="4" />
+              </g>
+            </g>
+          </g>
+        </svg>
+
+        <div class="stick-readout">
+          <div>
+            <div>LX <b data-axis="lx">127</b></div>
+            <div>LY <b data-axis="ly">127</b></div>
+          </div>
+          <div>
+            <div>RX <b data-axis="rx">127</b></div>
+            <div>RY <b data-axis="ry">127</b></div>
+          </div>
+        </div>
+        <div class="vecs" data-vecs>
+          L:(0.000, 0.000) · R:(0.000, 0.000)
+        </div>
+        <div class="pad-name" data-name></div>
+      </section>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
