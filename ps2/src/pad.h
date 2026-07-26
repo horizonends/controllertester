@@ -1,9 +1,9 @@
-#ifndef PADTEST_PAD_H
-#define PADTEST_PAD_H
+#ifndef CTRLTEST_PAD_H
+#define CTRLTEST_PAD_H
 
 #include <tamtypes.h>
 
-#define PADTEST_PORTS 2
+#define CTRLTEST_PORTS 2
 #define STRONG_MOTOR_MAX 95
 
 typedef enum {
@@ -48,10 +48,13 @@ enum {
     P_SQUARE
 };
 
-void padtest_pad_init(void);
-void padtest_pad_update(void);
-const PadView *padtest_pad_get(int port);
-const char *padtest_pad_kind_name(PadKind kind);
-int padtest_want_exit(void);
+void ctrltest_pad_init(void);
+void ctrltest_pad_update(void);
+const PadView *ctrltest_pad_get(int port);
+const char *ctrltest_pad_kind_name(PadKind kind);
+int ctrltest_want_exit(void);
+/* 0–100 while holding SELECT+START on any connected port */
+int ctrltest_exit_progress(void);
+void ctrltest_pad_shutdown(void);
 
 #endif

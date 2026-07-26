@@ -1,4 +1,4 @@
-EE_BIN  = padtester.elf
+EE_BIN  = controllertester.elf
 EE_OBJS = src/main.o src/pad.o src/ui.o
 
 EE_LIBS = -L$(PS2DEV)/gsKit/lib -lgskit_toolkit -lgskit -ldmakit -lpad -lc -lkernel

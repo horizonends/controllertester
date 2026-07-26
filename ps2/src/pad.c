@@ -7,15 +7,15 @@
 #include <string.h>
 #include <libpad.h>
 
-static char padBuf[PADTEST_PORTS][256] __attribute__((aligned(64)));
-static PadView views[PADTEST_PORTS];
-static char act[PADTEST_PORTS][6];
-static int opened[PADTEST_PORTS];
-static int configured[PADTEST_PORTS];
+static char padBuf[CTRLTEST_PORTS][256] __attribute__((aligned(64)));
+static PadView views[CTRLTEST_PORTS];
+static char act[CTRLTEST_PORTS][6];
+static int opened[CTRLTEST_PORTS];
+static int configured[CTRLTEST_PORTS];
 static int exit_hold_frames;
-static int strong_reduce_cooldown[PADTEST_PORTS];
-static int dpad_latch_up[PADTEST_PORTS];
-static int dpad_latch_down[PADTEST_PORTS];
+static int dpad_latch_down[CTRLTEST_PORTS];
+static int stick_down_latch[CTRLTEST_PORTS];
+static int strong_stick_armed[CTRLTEST_PORTS];
 
 static void load_modules(void)
 {
@@ -185,43 +185,49 @@ static void apply_rumble(int port, const struct padButtonStatus *b)
     u16 btns = 0xffff ^ b->btns;
     int triangle = (btns & PAD_TRIANGLE) != 0;
     int ly = b->ljoy_v;
-    int dup = (btns & PAD_UP) != 0;
     int ddown = (btns & PAD_DOWN) != 0;
+    int stick_down = (ly > 140);
 
     if (!views[port].has_rumble) {
         views[port].strong = 0;
         views[port].weak = 0;
+        strong_stick_armed[port] = 0;
         return;
     }
 
     if (triangle) {
-        /* Stick: 0 up .. 255 down. Center ~127 */
-        if (ly > 140) {
+        /*
+         * Same controls turn motors off:
+         * - Left stick down: set strong (0–95) while held; push down again
+         *   after releasing to center to turn strong off.
+         * - D-pad down: toggle weak on/off.
+         */
+        if (stick_down && !stick_down_latch[port]) {
+            if (views[port].strong > 0) {
+                views[port].strong = 0;
+                strong_stick_armed[port] = 0;
+            } else {
+                strong_stick_armed[port] = 1;
+            }
+        }
+
+        if (stick_down && strong_stick_armed[port]) {
             int t = ly - 140;
             if (t > 115)
                 t = 115;
             views[port].strong = (t * STRONG_MOTOR_MAX) / 115;
-        } else if (ly < 110) {
-            if (strong_reduce_cooldown[port] <= 0) {
-                int t = 110 - ly;
-                int step = 1 + (t * 3) / 110;
-                views[port].strong -= step;
-                if (views[port].strong < 0)
-                    views[port].strong = 0;
-                strong_reduce_cooldown[port] = 2;
-            }
         }
 
+        if (!stick_down)
+            strong_stick_armed[port] = 0;
+
         if (ddown && !dpad_latch_down[port])
-            views[port].weak = 1;
-        if (dup && !dpad_latch_up[port])
-            views[port].weak = 0;
+            views[port].weak = !views[port].weak;
+    } else {
+        strong_stick_armed[port] = 0;
     }
 
-    if (strong_reduce_cooldown[port] > 0)
-        strong_reduce_cooldown[port]--;
-
-    dpad_latch_up[port] = dup;
+    stick_down_latch[port] = stick_down;
     dpad_latch_down[port] = ddown;
 
     /* act[0]=weak 0/1, act[1]=strong 0-255; map 0-95 -> ~0-255 */
@@ -243,7 +249,9 @@ static void read_port(int port)
         if (views[port].connected || configured[port]) {
             reset_view(&views[port]);
             configured[port] = 0;
-            dpad_latch_up[port] = dpad_latch_down[port] = 0;
+            dpad_latch_down[port] = 0;
+            stick_down_latch[port] = 0;
+            strong_stick_armed[port] = 0;
         }
         return;
     }
@@ -292,19 +300,9 @@ static void read_port(int port)
     views[port].pressure[P_SQUARE] = dig_or_press(raw & PAD_SQUARE, buttons.square_p, use_p);
 
     apply_rumble(port, &buttons);
-
-    /* Exit: SELECT+START held ~1.5s @ 60Hz */
-    if (port == 0) {
-        if ((raw & PAD_SELECT) && (raw & PAD_START)) {
-            if (++exit_hold_frames > 90)
-                ; /* flagged via padtest_want_exit */
-        } else {
-            exit_hold_frames = 0;
-        }
-    }
 }
 
-void padtest_pad_init(void)
+void ctrltest_pad_init(void)
 {
     int p;
 
@@ -312,7 +310,7 @@ void padtest_pad_init(void)
     load_modules();
     padInit(0);
 
-    for (p = 0; p < PADTEST_PORTS; p++) {
+    for (p = 0; p < CTRLTEST_PORTS; p++) {
         reset_view(&views[p]);
         opened[p] = 0;
         configured[p] = 0;
@@ -322,24 +320,36 @@ void padtest_pad_init(void)
     exit_hold_frames = 0;
 }
 
-void padtest_pad_update(void)
+void ctrltest_pad_update(void)
 {
     int p;
-    for (p = 0; p < PADTEST_PORTS; p++) {
+    int holding = 0;
+
+    for (p = 0; p < CTRLTEST_PORTS; p++) {
         if (!opened[p])
             continue;
         read_port(p);
+        if (views[p].connected &&
+            (views[p].btns & PAD_SELECT) &&
+            (views[p].btns & PAD_START))
+            holding = 1;
     }
+
+    /* Either port: hold SELECT+START ~1s */
+    if (holding)
+        exit_hold_frames++;
+    else
+        exit_hold_frames = 0;
 }
 
-const PadView *padtest_pad_get(int port)
+const PadView *ctrltest_pad_get(int port)
 {
-    if (port < 0 || port >= PADTEST_PORTS)
+    if (port < 0 || port >= CTRLTEST_PORTS)
         return &views[0];
     return &views[port];
 }
 
-const char *padtest_pad_kind_name(PadKind kind)
+const char *ctrltest_pad_kind_name(PadKind kind)
 {
     switch (kind) {
     case PADKIND_DIGITAL:
@@ -355,7 +365,30 @@ const char *padtest_pad_kind_name(PadKind kind)
     }
 }
 
-int padtest_want_exit(void)
+#define EXIT_HOLD_NEED 60
+
+int ctrltest_want_exit(void)
 {
-    return exit_hold_frames > 90;
+    return exit_hold_frames >= EXIT_HOLD_NEED;
+}
+
+int ctrltest_exit_progress(void)
+{
+    if (exit_hold_frames <= 0)
+        return 0;
+    if (exit_hold_frames >= EXIT_HOLD_NEED)
+        return 100;
+    return (exit_hold_frames * 100) / EXIT_HOLD_NEED;
+}
+
+void ctrltest_pad_shutdown(void)
+{
+    int p;
+    for (p = 0; p < CTRLTEST_PORTS; p++) {
+        if (opened[p]) {
+            padPortClose(p, 0);
+            opened[p] = 0;
+        }
+    }
+    padEnd();
 }

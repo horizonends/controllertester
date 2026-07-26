@@ -1,21 +1,21 @@
-# PS2 Pad Tester
+# ashorizonends.com Controller Tester
 
-PS2 ELF for testing PlayStation 1 Original / Dual Analog / DualShock 1 and PlayStation 2 DualShock 2 controllers.
+PS2 ELF (`controllertester.elf`) for testing PlayStation 1 Original / Dual Analog / DualShock 1 and PlayStation 2 DualShock 2 controllers.
 
-Each port/slot (**1A** / **2A**) auto-detects what is connected. Digital and analog inputs are shown on a **0–255** scale. The screen draws a cartoon DualShock with live button highlights — there is no on-screen howto.
+Each port/slot (**1A** / **2A**) auto-detects what is connected. Digital and analog inputs are shown on a **0–255** scale. The screen draws a cartoon DualShock with live button highlights; rumble and exit hints are shown on screen.
 
-Full credit to **jbit** of [ps2dev.org](https://www.ps2dev.org) / #ps2dev for the original padtest program this remake follows ([PSX-Place](https://www.psx-place.com/threads/ps2-controller-tester-by-jbit.19086/), [ConsoleMods](https://consolemods.org/wiki/PS2:PS2_Controller_Tester)).
+Full credit to **jbit** of [ps2dev.org](https://www.ps2dev.org) / #ps2dev for the original controller tester this remake follows ([PSX-Place](https://www.psx-place.com/threads/ps2-controller-tester-by-jbit.19086/), [ConsoleMods](https://consolemods.org/wiki/PS2:PS2_Controller_Tester)).
 
 ## Vibration
 
 Hold **Triangle**, then:
 
-- Move the **left stick down** to raise the strong motor (96 levels, **0–95**); move **up** to reduce it.
-- Press **D-pad down** to turn the weak motor on, **D-pad up** to turn it off (2 levels).
+- Move the **left stick down** to set the strong motor (96 levels, **0–95**). Release to center, then push **down again** to turn it off.
+- Press **D-pad down** to toggle the weak motor on/off (same press turns it off).
 
 ## Exit
 
-Hold **SELECT + START**.
+Hold **SELECT + START** for about one second (progress bar appears). Works from either port. Returns to the **Free McBoot** browser.
 
 ## Build
 
@@ -31,8 +31,8 @@ podman run --rm -v "$(pwd):/src:Z" -w /src ghcr.io/ps2dev/ps2dev:latest sh -c '
 '
 ```
 
-Produces `padtester.elf`.
+Produces `controllertester.elf`.
 
 ## Run
 
-Copy `padtester.elf` to USB or Memory Card and launch with uLaunchELF / Free McBoot, or load it in PCSX2.
+Copy `controllertester.elf` to USB or Memory Card and launch with uLaunchELF / Free McBoot, or load it in PCSX2.

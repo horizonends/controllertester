@@ -2,26 +2,36 @@
 #include "ui.h"
 
 #include <kernel.h>
+#include <loadfile.h>
+#include <sifrpc.h>
 #include <stdio.h>
+
+/* Return to Free McBoot / OSD browser (FMCB hooks rom0:OSDSYS). */
+static void return_to_browser(void)
+{
+    sceSifExitRpc();
+    LoadExecPS2("rom0:OSDSYS", 0, NULL);
+}
 
 int main(int argc, char *argv[])
 {
     (void)argc;
     (void)argv;
 
-    padtest_ui_init();
-    padtest_pad_init();
+    ctrltest_ui_init();
+    ctrltest_pad_init();
 
     for (;;) {
-        padtest_pad_update();
-        padtest_ui_frame(padtest_pad_get(0), padtest_pad_get(1));
+        ctrltest_pad_update();
+        ctrltest_ui_frame(ctrltest_pad_get(0), ctrltest_pad_get(1));
 
-        if (padtest_want_exit())
+        if (ctrltest_want_exit())
             break;
     }
 
-    padtest_ui_shutdown();
-    printf("Pad Tester exit\n");
-    SleepThread();
+    ctrltest_ui_shutdown();
+    ctrltest_pad_shutdown();
+    printf("Controller Tester exit -> FMCB\n");
+    return_to_browser();
     return 0;
 }

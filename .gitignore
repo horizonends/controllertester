@@ -6,6 +6,7 @@ ps2/src/*.o
 
 # Reference binaries / dumps (optional local only)
 ref/
+controllertester.elf
 padtest.elf
 
 # Screenshots / local
