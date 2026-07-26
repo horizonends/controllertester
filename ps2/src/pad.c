@@ -306,7 +306,7 @@ void ctrltest_pad_init(void)
 {
     int p;
 
-    sceSifInitRpc(0);
+    SifInitRpc(0);
     load_modules();
     padInit(0);
 

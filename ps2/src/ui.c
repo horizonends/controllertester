@@ -590,7 +590,9 @@ void ctrltest_ui_frame(const PadView *p0, const PadView *p1)
     gsKit_fontm_print_scaled(gsGlobal, gsFontM, 12, 5, 10, 0.34f, COL_WHITE,
                              "ashorizonends.com");
     gsKit_fontm_print_scaled(gsGlobal, gsFontM, 248, 5, 10, 0.34f, COL_ACCENT,
-                             "Controller Tester");
+                             "Controller Tester v" CTRLTEST_VERSION);
+    gsKit_fontm_print_scaled(gsGlobal, gsFontM, 455, 5, 10, 0.26f, COL_FONT,
+                             "Credits: jbit + ShendoXT");
 
     draw_port_text(0, ox0, p0);
     draw_port_text(1, ox1, p1);

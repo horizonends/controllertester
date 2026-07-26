@@ -9,7 +9,7 @@
 /* Return to Free McBoot / OSD browser (FMCB hooks rom0:OSDSYS). */
 static void return_to_browser(void)
 {
-    sceSifExitRpc();
+    SifExitRpc();
     LoadExecPS2("rom0:OSDSYS", 0, NULL);
 }
 
