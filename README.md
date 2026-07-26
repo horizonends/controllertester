@@ -2,6 +2,8 @@
 
 **Version:** [`VERSION`](VERSION) (current: **1.0.0**).
 
+![Controller Tester running in PCSX2](screenshot.png)
+
 PS2 ELF (`controllertester-<version>.elf`, e.g. `controllertester-1.0.0.elf`) for testing PlayStation 1 Original / Dual Analog / DualShock 1 and PlayStation 2 DualShock 2 controllers.
 
 Each port/slot (**1A** / **2A**) auto-detects what is connected. Digital and analog inputs are shown on a **0–255** scale. The screen draws a cartoon DualShock with live button highlights; rumble and exit hints are shown on screen. The on-screen title shows the same version string baked in at build time.
