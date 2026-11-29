@@ -19,3 +19,6 @@ Untitled
 *.swp
 .idea/
 .vscode/
+
+# Generated artwork previews (tools/gen_assets.py)
+tools/preview/

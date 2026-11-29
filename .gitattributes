@@ -1,0 +1,4 @@
+# Shell scripts run inside the Linux build container.
+*.sh text eol=lf
+# Pre-rendered texture data.
+*.raw binary
