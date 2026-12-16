@@ -16,10 +16,10 @@ typedef enum {
 
 typedef struct {
     int connected;
-    PadKind kind;
-    int has_sticks;
+    PadKind kind;       /* detected model, retained when ANALOG is toggled */
+    int has_sticks;     /* active report includes sticks and L3/R3 */
     int has_rumble;
-    int has_pressure;
+    int has_pressure;   /* active report includes pressure bytes */
     int size_id;     /* display nibble-ish meta */
     int terminal_id;
     u16 btns;        /* active-high pressed mask */

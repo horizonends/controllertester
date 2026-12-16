@@ -34,8 +34,8 @@
  *   - Text and controls stay inside the title-safe area (SAFE_* below).
  *   - Solid rectangles start on even lines and have even heights, so both
  *     fields carry the same amount of every shape.
- *   - No text is smaller than the 15 px bold body font, whose horizontal
- *     strokes are about 2 px (a 1 px stroke lives in one field and flickers).
+ *   - Readouts use the 15 px bold body font, whose horizontal strokes are
+ *     about 2 px. Smaller legends are baked into the antialiased pad art.
  *   - The pad and fonts are pre-rendered, anti-aliased textures, drawn 1:1
  *     so nothing is resampled at runtime.
  *
@@ -291,8 +291,6 @@ static const Row ROWS_MID[4] = {
 #define MID_W        98   /* SELECT, START, L3, R3, rumble */
 #define MID_LABEL    51
 #define VALUE_W      27   /* room for "255" plus a gap after the meter */
-/* Stick readouts are nudged this far towards the middle of the pad. */
-#define STICK_TEXT_IN 7
 
 static void meter(int x, int base, int w, int value, int maxv)
 {
@@ -317,6 +315,13 @@ static void draw_row(int x, int base, int w, int label_w, const Row *r,
 {
     char num[8];
     int pr = p->pressure[r->btn];
+
+    /* An unavailable stick click should not look like a measured zero. */
+    if (!p->has_sticks && (r->btn == P_L3 || r->btn == P_R3)) {
+        draw_text(&font_body, x, base, T_DIM, r->name);
+        draw_text_right(&font_body, x + w, base, T_DIM, "--");
+        return;
+    }
 
     if (r->icon >= 0)
         /* Arrow icons are neutral grey and take the accent tint when held;
@@ -350,6 +355,10 @@ static void draw_port(int port, int cx0, const PadView *p)
     draw_text(&font_body, x + 10, PORT_BASE,
               p->connected ? T_WHITE : T_DIM,
               p->connected ? ctrltest_pad_kind_name(p->kind) : "No controller");
+    if (p->connected && p->kind != PADKIND_DIGITAL)
+        draw_text_right(&font_body, cx0 + COL_W - 4, PORT_BASE,
+                        p->has_sticks ? T_ACCENT : T_DIM,
+                        p->has_sticks ? "ANALOG ON" : "ANALOG OFF");
 
     draw_pad(pad_x, PAD_Y, p);
 
@@ -364,11 +373,10 @@ static void draw_port(int port, int cx0, const PadView *p)
     if (p->has_sticks) {
         int sy = PAD_Y + PAD_HOUSING_BOTTOM + 18;
         snprintf(line, sizeof(line), "%d,%d", p->lx, p->ly);
-        draw_text_centre(&font_body, pad_x + PAD_STICK_CX + STICK_TEXT_IN, sy,
+        draw_text_centre(&font_body, pad_x + PAD_STICK_CX, sy,
                          T_WHITE, line);
         snprintf(line, sizeof(line), "%d,%d", p->rx, p->ry);
-        draw_text_centre(&font_body,
-                         pad_x + PAD_W - PAD_STICK_CX - STICK_TEXT_IN, sy,
+        draw_text_centre(&font_body, pad_x + PAD_W - PAD_STICK_CX, sy,
                          T_WHITE, line);
     }
 

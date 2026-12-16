@@ -109,10 +109,10 @@ static int configure_pad(int port)
 
     modes = padInfoMode(port, slot, PAD_MODETABLE, -1);
 
-    /* Prefer DualShock lock when available */
+    /* Start in analog mode but leave the controller's ANALOG button usable. */
     for (i = 0; i < modes; i++) {
         if (padInfoMode(port, slot, PAD_MODETABLE, i) == PAD_TYPE_DUALSHOCK) {
-            padSetMainMode(port, slot, PAD_MMODE_DUALSHOCK, PAD_MMODE_LOCK);
+            padSetMainMode(port, slot, PAD_MMODE_DUALSHOCK, PAD_MMODE_UNLOCK);
             wait_ready(port, slot);
             break;
         }
@@ -135,12 +135,7 @@ static int configure_pad(int port)
     }
 
     views[port].kind = classify_pad(port, slot, press);
-    views[port].has_pressure = press && (views[port].kind == PADKIND_DUALSHOCK2);
     views[port].has_rumble = actuators > 0;
-    views[port].has_sticks =
-        (views[port].kind == PADKIND_DUALANALOG) ||
-        (views[port].kind == PADKIND_DUALSHOCK) ||
-        (views[port].kind == PADKIND_DUALSHOCK2);
 
     /* jbit-style Size/Terminal display values */
     switch (views[port].kind) {
@@ -184,7 +179,7 @@ static void apply_rumble(int port, const struct padButtonStatus *b)
 {
     u16 btns = 0xffff ^ b->btns;
     int triangle = (btns & PAD_TRIANGLE) != 0;
-    int ly = b->ljoy_v;
+    int ly = views[port].ly;
     int ddown = (btns & PAD_DOWN) != 0;
     int stick_down = (ly > 140);
 
@@ -239,7 +234,8 @@ static void apply_rumble(int port, const struct padButtonStatus *b)
 static void read_port(int port)
 {
     int state;
-    struct padButtonStatus buttons;
+    struct padButtonStatus buttons = {0};
+    int type, sticks, restore_pressure;
     int ret;
     int use_p;
     u16 raw;
@@ -265,13 +261,29 @@ static void read_port(int port)
     }
 
     ret = padRead(port, 0, &buttons);
-    if (ret == 0)
+    if (ret < 4 || buttons.ok != 0)
         return;
 
+    /* Keep the detected controller model, but follow each report's mode.
+     * ROM PADMAN can return a padded 32 bytes even for a digital report. */
+    type = buttons.mode >> 4;
+    sticks = ret >= 8 && (type == PAD_TYPE_DUALSHOCK || type == PAD_TYPE_ANALOG);
+    use_p = views[port].kind == PADKIND_DUALSHOCK2 &&
+            buttons.mode == 0x79 && ret >= 20;
+    restore_pressure = views[port].connected && !views[port].has_sticks &&
+                       sticks && !use_p && views[port].kind == PADKIND_DUALSHOCK2;
+    if (!sticks && views[port].has_sticks) {
+        /* The strong motor needs the left stick to turn it back off. */
+        views[port].strong = 0;
+        strong_stick_armed[port] = stick_down_latch[port] = 0;
+    }
     views[port].connected = 1;
+    views[port].has_sticks = sticks;
+    views[port].has_pressure = use_p;
     raw = 0xffff ^ buttons.btns;
+    if (!sticks)
+        raw &= ~(PAD_L3 | PAD_R3);
     views[port].btns = raw;
-    use_p = views[port].has_pressure;
 
     if (views[port].has_sticks) {
         views[port].lx = buttons.ljoy_h;
@@ -300,6 +312,12 @@ static void read_port(int port)
     views[port].pressure[P_SQUARE] = dig_or_press(raw & PAD_SQUARE, buttons.square_p, use_p);
 
     apply_rumble(port, &buttons);
+
+    /* A DS2 can switch back as 0x73 (sticks only). Request pressure once,
+     * after the last pad command this frame. The normal state check above
+     * skips busy reports without stalling the drawing loop or other port. */
+    if (restore_pressure)
+        padEnterPressMode(port, 0);
 }
 
 void ctrltest_pad_init(void)

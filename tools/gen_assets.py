@@ -8,9 +8,9 @@ overlay sprites, UI font atlas, and the C tables that describe them.
 Needs Python 3 with numpy + Pillow, and the DejaVu fonts. Outputs go to
 ps2/src/assets/ and are committed, so a normal `make` does not need Python.
 
-Why artwork instead of drawing the pad from rectangles at runtime:
-the pad is built here from signed-distance shapes measured off a front-view
-photo of a real DualShock 2 (SCPH-10010), supersampled, and anti-aliased.
+The pad is based on a front view of a DualShock 2 (SCPH-10010), with extra
+space for the shoulders and sticks so every input remains visible. Shapes
+are supersampled and anti-aliased before the atlas is packed.
 Soft, anti-aliased edges are also what an interlaced (480i) display wants:
 a hard 1-pixel edge exists in only one field and flickers at 30 Hz.
 
@@ -27,7 +27,6 @@ is designed for 16:9; changing ASPECT alone does not re-flow it.
 """
 import math
 import os
-import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -55,13 +54,10 @@ BTN = ["SELECT", "L3", "R3", "START", "UP", "RIGHT", "DOWN", "LEFT",
 
 # ---- palette --------------------------------------------------------------
 UI_BG = (16, 20, 26)
-BODY_T, BODY_B, BODY_RIM = (58, 62, 72), (32, 35, 42), (164, 176, 194)
-PLATE_T, PLATE_B = (64, 68, 79), (39, 42, 50)
-SHO_T, SHO_B, SHO_RIM = (66, 70, 80), (38, 41, 48), (150, 160, 176)
-SHO2_T, SHO2_B = (50, 53, 61), (30, 32, 38)
-KEY_T, KEY_B, KEY_RIM = (104, 109, 119), (66, 70, 78), (188, 196, 208)
-CAP_T, CAP_B, CAP_RIM = (40, 43, 50), (14, 15, 19), (132, 142, 158)
-RUB_T, RUB_B, RUB_RIM = (84, 88, 97), (48, 51, 58), (160, 168, 180)
+BODY_T, BODY_B, BODY_RIM = (68, 76, 90), (32, 37, 47), (163, 179, 201)
+PLATE_T, PLATE_B = (75, 82, 95), (42, 48, 59)
+KEY_T, KEY_B, KEY_RIM = (112, 121, 136), (53, 59, 71), (196, 209, 225)
+CAP_T, CAP_B, CAP_RIM = (46, 52, 65), (11, 14, 20), (155, 170, 193)
 WELL = (9, 10, 13)
 TEAL_T, TEAL_B, TEAL_RIM = (128, 250, 232), (34, 176, 158), (232, 255, 251)
 TEAL_GLOW = (60, 214, 195)
@@ -181,7 +177,7 @@ class Canvas:
         rgb = p / np.maximum(a[..., None], 1e-6)
         rgb = np.where(a[..., None] > 1e-4, rgb, 0)
         out = np.dstack([np.clip(rgb, 0, 255), np.clip(a, 0, 1) * 255])
-        return Image.fromarray(out.round().astype(np.uint8), "RGBA")
+        return Image.fromarray(out.round().astype(np.uint8))
 
 
 def plastic(c, d, top, bot, rim, y0, y1, rim_w=6.0, rim_gain=1.0,
@@ -207,10 +203,8 @@ def contact(c, d, grow=3.0, strength=0.55):
     c.paint((4, 5, 7), strength * (1.0 - sstep(0.0, grow, d)))
 
 
-def glow(c, d, col, reach=13.0, strength=0.6, mask=None):
+def glow(c, d, col, reach=13.0, strength=0.6):
     a = strength * np.exp(-np.maximum(d, 0) / (reach / 3.0)) * (d > 0)
-    if mask is not None:
-        a = a * mask
     c.paint(col, a)
 
 
@@ -223,33 +217,24 @@ def side_x(c, side):
     return c.X if side < 0 else 2 * CX - c.X
 
 
+DPAD = (222.0, 299.0)
+FACE = (2 * CX - DPAD[0], DPAD[1])
+PLATE_R = 115.0
+STICK = (382.0, 427.0)
+HOUSING_R, RECESS_R, CAPR, TRAVEL = 82.0, 70.0, 54.0, 16.0
+
+
 def d_body(c):
-    Xf, Y = fold(c.X), c.Y
-    lobe = sd_circle(Xf, Y, 237, 265, 143)
-    grip = sd_ucapsule(Xf, Y, 237, 265, 143, 160, 571, 91)
-    bridge = sd_rbox(c.X, Y, CX, 306, 214, 134, 22)
-    return smin(smin(lobe, grip, 30), bridge, 28)
-
-
-def d_l2(c, s):
-    return sd_rbox(side_x(c, s), c.Y, 258, 124, 71, 56, 28)
-
-
-def d_l1(c, s):
-    return sd_rbox(side_x(c, s), c.Y, 258, 154, 80, 56, 30)
-
-
-STICK = (370.0, 376.0)
-HOUSING_R, RECESS_R, CAPR, TRAVEL = 95.0, 80.0, 64.0, 17.0
+    grip = sd_ucapsule(fold(c.X), c.Y, *DPAD, 137, 158, 574, 87)
+    bridge = sd_rbox(c.X, c.Y, CX, 329, 250, 127, 35)
+    return smin(grip, bridge, 43)
 
 
 def d_housing(c, s):
     return sd_circle(side_x(c, s), c.Y, STICK[0], STICK[1], HOUSING_R)
 
 
-DPAD = (237.0, 265.0)
-FACE = (2 * CX - 237.0, 265.0)
-FACE_OFF = 72.0
+FACE_OFF = 66.0
 FACE_R = 34.0
 FACE_POS = {
     "TRIANGLE": (FACE[0], FACE[1] - FACE_OFF),
@@ -266,7 +251,7 @@ def d_arm(c, name):
     lx, ly = c.X - DPAD[0], c.Y - DPAD[1]
     u = lx * dx + ly * dy            # along the arm, outward
     v = lx * -dy + ly * dx           # across the arm
-    pts = [(-22, 93), (22, 93), (22, 47), (0, 23), (-22, 47)]
+    pts = [(-20, 80), (20, 80), (20, 43), (0, 20), (-20, 43)]
     return sd_poly(v, u, pts) - 5.0
 
 
@@ -287,31 +272,29 @@ def d_symbol(c, name, cx, cy, w=3.6):
 
 
 def d_select(c):
-    return sd_rbox(c.X, c.Y, 426, 264, 22, 13, 5)
+    return sd_rbox(c.X, c.Y, 427, 296, 25, 13, 5)
 
 
 def d_start(c):
-    return sd_poly(c.X, c.Y, [(578, 254), (578, 274), (602, 264)]) - 6.0
+    return sd_poly(c.X, c.Y, [(579, 284), (579, 308), (610, 296)]) - 5.0
 
 
 def d_analog(c):
-    return sd_rbox(c.X, c.Y, CX, 344, 22, 13, 5)
+    return sd_rbox(c.X, c.Y, CX, 371, 22, 12, 5)
 
 
 def d_led(c):
-    return sd_rbox(c.X, c.Y, CX, 381, 19, 6.5, 3)
+    return sd_rbox(c.X, c.Y, CX, 404, 19, 6.5, 3)
 
 
 # ---- drawing --------------------------------------------------------------
-def draw_key(c, d, lit, y0, y1, occl=None):
-    """D-pad arm / shoulder / SELECT / START in idle or lit (teal) state."""
+def draw_key(c, d, lit, y0, y1):
+    """D-pad arm / SELECT / START in idle or lit (teal) state."""
     if lit:
-        glow(c, d, TEAL_GLOW, mask=occl)
-        a = 1.0 if occl is None else occl
-        plastic(c, d, TEAL_T, TEAL_B, TEAL_RIM, y0, y1, rim_w=5, alpha=a,
-                lo=0.6)
+        glow(c, d, TEAL_GLOW, reach=9)
+        plastic(c, d, TEAL_T, TEAL_B, TEAL_RIM, y0, y1, rim_w=5, lo=0.6)
     else:
-        contact(c, d)
+        contact(c, d, grow=7, strength=0.85)
         plastic(c, d, KEY_T, KEY_B, KEY_RIM, y0, y1, rim_w=5)
 
 
@@ -321,42 +304,65 @@ def draw_face(c, name, lit):
     col = np.asarray(SYM[name], float)
     if lit:
         glow(c, d, col, strength=0.7)
-        plastic(c, d, np.minimum(col * 1.12, 255), col * 0.62,
+        plastic(c, d, col, col * 0.55,
                 (255, 255, 255), cy - FACE_R, cy + FACE_R, rim_w=5,
                 rim_gain=0.75, lo=0.55)
         sym = (255, 255, 255)
     else:
-        contact(c, d, grow=3.5, strength=0.6)
+        contact(c, d - 3.0, grow=6, strength=0.9)
         plastic(c, d, CAP_T, CAP_B, CAP_RIM, cy - FACE_R, cy + FACE_R,
                 rim_w=5, rim_gain=0.95)
-        # glossy cap: soft highlight across the upper half
-        hl = sd_rbox(c.X, c.Y, cx, cy - 15, 19, 8, 8)
-        c.paint((255, 255, 255), 0.10 * c.cov(hl) * c.cov(d + 4))
+        # Broad reflection on the upper bevel, clear of the symbol.
+        hl = sd_circle(c.X, c.Y, cx, cy + 26, 46)
+        c.paint((198, 216, 244), 0.22 * sstep(-6, 5, hl) * c.cov(d + 5))
         sym = col
-    c.paint(sym, c.cov(d_symbol(c, name, cx, cy)))
+    c.paint(sym, c.cov(d_symbol(c, name, cx, cy, w=3.9)))
+
+
+def legend(c, text, cx, cy, height, colour):
+    """Print a centred legend on the plastic, aligned to whole atlas pixels."""
+    font = ImageFont.truetype("DejaVuSansCondensed-Bold.ttf", 64,
+                              layout_engine=ImageFont.Layout.BASIC)
+    left, top, right, bottom = font.getbbox(text)
+    mask = Image.new("L", (right - left, bottom - top))
+    ImageDraw.Draw(mask).text((-left, -top), text, font=font, fill=255)
+    width = round(height * PAR * mask.width / mask.height)
+    mask = mask.resize((width * SS, height * SS), Image.LANCZOS)
+    x = (round((cx - DX0) * SX - width / 2) - c.px) * SS
+    y = (round((cy - DY0) * SY - height / 2) - c.py) * SS
+    a = np.zeros_like(c.a)
+    a[y:y + mask.height, x:x + mask.width] = np.asarray(mask) / 255.0
+    c.paint(colour, a)
 
 
 def draw_shoulder(c, name, lit):
+    """Two independent keys. The lower edge of L1/R1 follows the shell."""
     s = -1 if name[0] == "L" else 1
-    body = c.cov(d_body(c))
+    x = side_x(c, s) - DPAD[0]
+    y = c.Y
     if name[1] == "2":
-        d = d_l2(c, s)
-        occl = (1 - c.cov(d_l1(c, s))) * (1 - body)
-        top, bot = SHO2_T, SHO2_B
-        y0, y1 = 68, 150
+        cy, half_w = 85, 69
+        # A narrower, tapered rear trigger with a slightly crowned top.
+        y = y - 5 * (x / half_w)**2
     else:
-        d = d_l1(c, s)
-        occl = 1 - body
-        top, bot = SHO_T, SHO_B
-        y0, y1 = 98, 190
+        cy, half_w = 135, 83
+        y = y - (5 + 15 * sstep(118, 158, y)) * (x / half_w)**2
+    d = sd_rbox(x, y, 0, cy, half_w + (y - cy) * 0.20, 21, 14)
     if lit:
-        glow(c, d, TEAL_GLOW, mask=occl * (1 - c.cov(d_l2(c, s)))
-             if name[1] == "1" else occl)
-        plastic(c, d, TEAL_T, TEAL_B, TEAL_RIM, y0, y1, rim_w=6, alpha=occl,
-                lo=0.6)
+        # Keep the lettering bright even at intermediate pressure.
+        plastic(c, d, (26, 160, 148), (11, 93, 86), TEAL_T,
+                cy - 21, cy + 21, rim_w=10, lo=0.9, bevel=0.05)
     else:
-        contact(c, d)
-        plastic(c, d, top, bot, SHO_RIM, y0, y1, rim_w=6, rim_gain=0.9)
+        contact(c, d, grow=5, strength=0.85)
+        plastic(c, d, (78, 88, 104), (34, 39, 49), BODY_RIM,
+                cy - 21, cy + 21, rim_w=6, bevel=0.2)
+    # Recessed grip marks on the wider front keys.
+    if name[1] == "1":
+        for offset in (46, 56):
+            groove = sd_rbox(np.abs(x), y, offset, cy, 2, 9, 2)
+            c.paint(WELL, 0.42 * c.cov(groove))
+    legend(c, name, DPAD[0] if s < 0 else FACE[0], cy, 9,
+           (247, 255, 255) if lit else (209, 219, 232))
 
 
 def draw_cap(c, cx, cy, lit):
@@ -364,19 +370,16 @@ def draw_cap(c, cx, cy, lit):
     d = sd_circle(c.X, c.Y, cx, cy, CAPR)
     sh = sd_circle(c.X, c.Y, cx + 2, cy + 7, CAPR)
     c.paint((0, 0, 0), 0.5 * (1.0 - sstep(-6.0, 9.0, sh)))
-    dish = sd_circle(c.X, c.Y, cx, cy, 39)
-    if lit:
-        plastic(c, d, TEAL_T, TEAL_B, TEAL_RIM, cy - CAPR, cy + CAPR,
-                rim_w=7, lo=0.6)
-        plastic(c, dish, (30, 150, 134), (52, 200, 180), (190, 255, 245),
-                cy - 39, cy + 39, rim_w=7, rim_gain=0.7, invert=True,
-                bevel=0)
-    else:
-        plastic(c, d, RUB_T, RUB_B, RUB_RIM, cy - CAPR, cy + CAPR, rim_w=7,
-                rim_gain=0.75)
-        plastic(c, dish, (46, 49, 56), (62, 66, 74), (132, 140, 152),
-                cy - 39, cy + 39, rim_w=8, rim_gain=0.6, invert=True,
-                bevel=0)
+    # Convex rubber top, with a fine mould line above the shaded sidewall.
+    top, bot, rim = ((TEAL_T, TEAL_B, TEAL_RIM) if lit else
+                     ((97, 106, 121), (27, 31, 40), (170, 184, 206)))
+    plastic(c, d, top, bot, rim, cy - CAPR, cy + CAPR, rim_w=6, bevel=0.42)
+    crown = sd_circle(c.X, c.Y, cx, cy - 3, CAPR - 10)
+    c.paint((8, 12, 18), 0.55 * c.cov(np.abs(crown) - 1.6))
+    plastic(c, crown, top, bot, rim, cy - CAPR, cy + CAPR * 1.8,
+            rim_w=5, rim_gain=0.65)
+    light = np.hypot(c.X - cx + 12, c.Y - cy + 19)
+    c.paint(rim, 0.22 * (1 - sstep(0, 46, light)) * c.cov(crown))
 
 
 def draw_led(c, on):
@@ -384,33 +387,46 @@ def draw_led(c, on):
     if on:
         glow(c, d, (255, 60, 60), reach=16, strength=0.75)
         plastic(c, d, (255, 150, 140), (240, 50, 50), (255, 225, 220),
-                374, 388, rim_w=3, lo=0.7, bevel=0)
+                397, 411, rim_w=3, lo=0.7, bevel=0)
     else:
         contact(c, d, grow=2.5, strength=0.5)
-        plastic(c, d, (58, 24, 26), (40, 16, 18), (96, 52, 54), 374, 388,
+        plastic(c, d, (58, 24, 26), (40, 16, 18), (96, 52, 54), 397, 411,
                 rim_w=3, rim_gain=0.6, bevel=0)
 
 
 def draw_base(c):
     X, Y = c.X, c.Y
     # cable + strain relief, fading out at the top of the artwork
-    d = np.minimum(sd_rbox(X, Y, CX, 124, 9, 70, 4),
-                   sd_rbox(X, Y, CX, 170, 21, 14, 6))
-    plastic(c, d, (46, 49, 57), (30, 32, 38), (120, 130, 146), 60, 190,
+    d = np.minimum(sd_rbox(X, Y, CX, 141, 9, 90, 4),
+                   sd_rbox(X, Y, CX, 190, 18, 28, 6))
+    plastic(c, d, (46, 49, 57), (30, 32, 38), (120, 130, 146), 60, 210,
             rim_w=4, rim_gain=0.7, alpha=sstep(DY0 + 2, DY0 + 34, Y))
+    for ry in (168, 180, 192):
+        rib = sd_rbox(X, Y, CX, ry, 19, 3.5, 3)
+        plastic(c, rib, (83, 92, 107), (23, 27, 32), BODY_RIM,
+                ry - 3, ry + 3, rim_w=2)
+    # The shoulder keys share a recessed socket that meets the top of the grip.
+    socket = sd_rbox(fold(X), Y, DPAD[0], 161, 82 + (Y - 124) * 0.28, 69, 19)
+    plastic(c, socket, (36, 42, 53), (24, 28, 37), (109, 124, 149),
+            94, 208, rim_w=5)
     for n in ("L2", "R2", "L1", "R1"):
         draw_shoulder(c, n, False)
 
     body = d_body(c)
     contact(c, body, grow=3.5, strength=0.6)
-    plastic(c, body, BODY_T, BODY_B, BODY_RIM, 110, 665, rim_w=7, bevel=0.32)
+    plastic(c, body, BODY_T, BODY_B, BODY_RIM, 160, 665, rim_w=8, bevel=0.38)
+    # Round the grips with a soft reflection along the outside of each handle.
+    grip = sstep(357, 493, Y) * (1 - sstep(553, 664, Y)) * c.cov(body)
+    along = fold(X) - (126 - 0.09 * (Y - 450))
+    c.paint((143, 157, 182), grip * 0.22 * np.exp(-(along / 42)**2))
+    c.paint((9, 12, 19), grip * 0.50 * sstep(24, 142, along))
 
     # circular face plates the D-pad and action buttons sit on
     for s in (-1, 1):
-        plate = sd_circle(side_x(c, s), Y, DPAD[0], DPAD[1], 123)
-        plastic(c, plate, PLATE_T, PLATE_B, (118, 128, 144), 142, 388,
-                rim_w=4, rim_gain=0.5, bevel=0.18)
-        c.paint((7, 8, 10), 0.75 * c.cov(np.abs(plate) - 1.3))
+        plate = sd_circle(side_x(c, s), Y, *DPAD, PLATE_R)
+        contact(c, plate, grow=6, strength=0.85)
+        plastic(c, plate, PLATE_T, PLATE_B, (141, 153, 170),
+                DPAD[1] - PLATE_R, DPAD[1] + PLATE_R, rim_w=6, rim_gain=0.7)
 
     # stick housings: raised ring around a dark well
     for s in (-1, 1):
@@ -425,26 +441,29 @@ def draw_base(c):
                 rim_gain=0.7, invert=True, bevel=0)
 
     # D-pad: cross-shaped well, four separate keys, direction marks
-    well = np.minimum(sd_rbox(X, Y, DPAD[0], DPAD[1], 32, 103, 10),
-                      sd_rbox(X, Y, DPAD[0], DPAD[1], 103, 32, 10))
-    plastic(c, well, WELL, (15, 16, 20), (84, 92, 106), 160, 370, rim_w=5,
+    well = np.minimum(sd_rbox(X, Y, *DPAD, 30, 90, 9),
+                      sd_rbox(X, Y, *DPAD, 90, 30, 9))
+    plastic(c, well, WELL, (15, 16, 20), (84, 92, 106), 209, 389, rim_w=5,
             rim_gain=0.6, invert=True, bevel=0)
     for n in DIRS:
         draw_key(c, d_arm(c, n), False, DPAD[1] - 95, DPAD[1] + 95)
     for dx, dy in DIRS.values():
         lx, ly = X - DPAD[0], Y - DPAD[1]
         u, v = lx * dx + ly * dy, lx * -dy + ly * dx
-        tri = sd_poly(v, u, [(-8, 108), (8, 108), (0, 119)]) - 1.0
-        c.paint((92, 99, 112), 0.9 * c.cov(tri))
+        tri = sd_poly(v, u, [(-8, 95), (8, 95), (0, 105)]) - 1.0
+        c.paint((148, 157, 175), 0.9 * c.cov(tri))
 
     for n in FACE_POS:
         draw_face(c, n, False)
 
-    draw_key(c, d_select(c), False, 250, 278)
-    draw_key(c, d_start(c), False, 248, 280)
+    for text, x in (("SELECT", 427), ("START", 594)):
+        legend(c, text, x, 255, 8, (208, 217, 232))
+    draw_key(c, d_select(c), False, 283, 309)
+    draw_key(c, d_start(c), False, 279, 313)
+    legend(c, "ANALOG", CX, 336, 8, (188, 201, 218))
     a = d_analog(c)
     contact(c, a)
-    plastic(c, a, (78, 82, 91), (50, 53, 60), (156, 164, 178), 330, 358,
+    plastic(c, a, (78, 82, 91), (50, 53, 60), (156, 164, 178), 359, 383,
             rim_w=5, rim_gain=0.85)
     draw_led(c, False)
 
@@ -452,7 +471,7 @@ def draw_base(c):
 def lit_sprite(name):
     if name in DIRS:
         dx, dy = DIRS[name]
-        cx, cy = DPAD[0] + dx * 58, DPAD[1] + dy * 58
+        cx, cy = DPAD[0] + dx * 53, DPAD[1] + dy * 53
         c = Canvas.around(cx - 52, cy - 52, cx + 52, cy + 52)
         draw_key(c, d_arm(c, name), True, DPAD[1] - 95, DPAD[1] + 95)
     elif name in FACE_POS:
@@ -461,22 +480,22 @@ def lit_sprite(name):
         c = Canvas.around(cx - m, cy - m, cx + m, cy + m)
         draw_face(c, name, True)
     elif name in ("L1", "L2", "R1", "R2"):
-        x0, x1 = (160, 356) if name[0] == "L" else (2 * CX - 356, 2 * CX - 160)
-        c = Canvas.around(x0, DY0, x1, 226)
+        cx = DPAD[0] if name[0] == "L" else FACE[0]
+        y0, y1 = (DY0, 115) if name[1] == "2" else (110, 182)
+        c = Canvas.around(cx - 92, y0, cx + 92, y1)
         draw_shoulder(c, name, True)
     elif name == "SELECT":
-        c = Canvas.around(388, 236, 464, 292)
-        draw_key(c, d_select(c), True, 250, 278)
+        c = Canvas.around(388, 270, 466, 322)
+        draw_key(c, d_select(c), True, 283, 309)
     elif name == "START":
-        c = Canvas.around(556, 232, 626, 296)
-        draw_key(c, d_start(c), True, 248, 280)
+        c = Canvas.around(560, 266, 629, 326)
+        draw_key(c, d_start(c), True, 279, 313)
     else:
         return None
     return c
 
 
 # ---- font / icon atlas ----------------------------------------------------
-FONT_DIR = "/usr/share/fonts/dejavu/"
 FONTS = [  # name, file, pixel size
     ("font_body", "DejaVuSansCondensed-Bold.ttf", 15),
     ("font_title", "DejaVuSans-Bold.ttf", 19),
@@ -501,7 +520,8 @@ def big_font(path, size):
     """
     best = None
     for big in range(size * FONT_SS - 2, size * FONT_SS + 3):
-        f = ImageFont.truetype(path, big)
+        # Match the original atlas advances on systems with or without RAQM.
+        f = ImageFont.truetype(path, big, layout_engine=ImageFont.Layout.BASIC)
         x0, y0, x1, y1 = f.getbbox("H", anchor="ls")
         err = (abs((y1 - y0) % FONT_SS - FONT_SS / 2.0),
                -abs(big - size * FONT_SS))
@@ -554,6 +574,28 @@ def to_ps2(img):
     return a.tobytes()
 
 
+def check_spacing(sprites):
+    """Catch overlapping controls before writing the textures."""
+    if math.dist(DPAD, STICK) <= PLATE_R + HOUSING_R:
+        raise ValueError("Stick housing intersects the D-pad or face plate")
+    # ui.c rounds each axis to whole framebuffer pixels, even at the corners.
+    dx = math.floor(TRAVEL * SX + 0.5) / SX
+    dy = math.floor(TRAVEL * SY + 0.5) / SY
+    if CAPR + math.hypot(dx, dy) >= HOUSING_R:
+        raise ValueError("Stick cap can leave its housing at full deflection")
+
+    # Sprite rectangles can overlap. Only compare the solid parts of the keys.
+    occupied = np.zeros((PAD_H, PAD_W), dtype=bool)
+    for name, (image, x, y) in sprites.items():
+        if name.startswith("CAP"):
+            continue
+        key = np.asarray(image.getchannel("A")) >= 128
+        area = occupied[y:y + image.height, x:x + image.width]
+        if np.any(area & key):
+            raise ValueError(f"{name} overlaps another control")
+        area |= key
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(PREVIEW, exist_ok=True)
@@ -574,9 +616,10 @@ def main():
                           STICK[1] + m + 6)
         draw_cap(c, STICK[0], STICK[1], lit)
         sprites[nm] = (c.image(), c.px, c.py)
-    c = Canvas.around(CX - 42, 358, CX + 42, 404)
+    c = Canvas.around(CX - 42, 381, CX + 42, 427)
     draw_led(c, True)
     sprites["LED_ON"] = (c.image(), c.px, c.py)
+    check_spacing(sprites)
 
     AT_W, AT_H = 512, 256
     atlas = Image.new("RGBA", (AT_W, AT_H), (0, 0, 0, 0))
@@ -596,7 +639,7 @@ def main():
     fpk = Packer([(0, 0, FT_W, FT_H)])
     fonts = []
     for fname, ffile, size in FONTS:
-        font = big_font(FONT_DIR + ffile, size)
+        font = big_font(ffile, size)
         asc, desc = [int(math.ceil(v / FONT_SS)) for v in font.getmetrics()]
         glyphs = []
         for code in range(32, 127):

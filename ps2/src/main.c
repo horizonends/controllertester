@@ -16,7 +16,7 @@ static void return_to_browser(void)
 
 #ifdef CTRLTEST_DEMO
 /*
- * Build-time demo (make DEMO=1 or DEMO=2): replaces the live pad state with
+ * Build-time demo (make DEMO=1 through DEMO=4): replaces the live pad state with
  * fixed, synthetic input so every lit state can be checked and screenshotted
  * in an emulator without a controller. Never enabled in a normal build.
  */
@@ -45,6 +45,15 @@ static void demo_views(PadView *a, PadView *b)
         b->lx = b->ly = b->rx = b->ry = 127;
         b->pressure[P_UP] = b->pressure[P_CROSS] = 255;
         b->pressure[P_R1] = b->pressure[P_START] = 255;
+    } else if (CTRLTEST_DEMO == 3 || CTRLTEST_DEMO == 4) {
+        /* Compare the same DS2 in analog and digital modes, sticks centred.
+         * DEMO=3 releases every button. DEMO=4 holds every available button. */
+        a->lx = a->ly = a->rx = a->ry = 127;
+        if (CTRLTEST_DEMO == 4)
+            memset(a->pressure, 255, sizeof(a->pressure));
+        *b = *a;
+        b->has_sticks = b->has_pressure = 0;
+        b->pressure[P_L3] = b->pressure[P_R3] = 0;
     } else {
         /* A spread of partial pressures; port 2 empty. */
         a->pressure[P_L2] = 40;

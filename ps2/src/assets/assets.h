@@ -9,11 +9,11 @@
 #define PAD_W 262
 #define PAD_H 216
 /* max stick-cap travel in pixels at full deflection */
-#define STICK_TRAVEL_X 4.93f
-#define STICK_TRAVEL_Y 6.03f
+#define STICK_TRAVEL_X 4.64f
+#define STICK_TRAVEL_Y 5.67f
 /* left stick centre and bottom of its housing, pad pixels */
-#define PAD_STICK_CX 90
-#define PAD_HOUSING_BOTTOM 146
+#define PAD_STICK_CX 94
+#define PAD_HOUSING_BOTTOM 160
 
 typedef struct { short u, v, w, h, dx, dy; } PadSprite;
 typedef struct { unsigned short u, v; unsigned char w, h; signed char xo, yo; unsigned char adv; } Glyph;
