@@ -1,10 +1,10 @@
 # ashorizonends.com Controller Tester
 
-**Version:** [`VERSION`](VERSION) (current: **1.1.0**).
+**[Download Controller Tester v1.1.1 for PS2](https://github.com/horizonends/controllertester/releases/download/v1.1.1/controllertester-1.1.1.elf)** · [Release notes](https://github.com/horizonends/controllertester/releases/tag/v1.1.1)
 
 ![Controller Tester running in PCSX2](screenshot.png)
 
-PS2 ELF (`controllertester-<version>.elf`, e.g. `controllertester-1.1.0.elf`) for testing PlayStation 1 Original / Dual Analog / DualShock 1 and PlayStation 2 DualShock 2 controllers.
+PS2 ELF (`controllertester-<version>.elf`, e.g. `controllertester-1.1.1.elf`) for testing PlayStation 1 Original / Dual Analog / DualShock 1 and PlayStation 2 DualShock 2 controllers.
 
 Each port (**1A** and **2A**) detects the connected controller. The drawing follows stick movement and button presses. Each shoulder button lights independently. Digital inputs read **0** or **255** and pressure-sensitive inputs can show values in between.
 
@@ -58,7 +58,7 @@ podman run --rm -v "$(pwd):/src:Z" -w /src/ps2 ghcr.io/ps2dev/ps2dev:latest sh -
 '
 ```
 
-Produces `ps2/controllertester-1.1.0.elf` from the root `VERSION` file. Override with `make VERSION=1.2.3` if needed.
+Produces `ps2/controllertester-1.1.1.elf` from the root `VERSION` file. Override with `make VERSION=1.2.3` if needed.
 
 ### Screenshot builds
 

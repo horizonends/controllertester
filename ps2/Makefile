@@ -1,5 +1,5 @@
 # Single source: repo root VERSION (fallback when only ps2/ is mounted).
-VERSION ?= $(shell cat $(CURDIR)/../VERSION 2>/dev/null || echo 1.1.0)
+VERSION ?= $(shell cat $(CURDIR)/../VERSION 2>/dev/null || echo 1.1.1)
 
 # A screenshot build must never replace the live tester or reuse its main.o.
 ifneq ($(DEMO),)
